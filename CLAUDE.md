@@ -7,19 +7,26 @@ Recipe development app: users draft recipes, save versions, publish.
 /web: React + TS (Vite), React Router, Tailwind
 /api: Express + Prisma (SQLite dev)
 # Commands
-web: npm run dev | npm test | npx playwright test
-api: npm run dev | npm test | npx prisma migrate dev
+Run each command separately (one per line), not joined with `|`.
+
+web (from /web):
+- `npm test` — Vitest, single run
+- `npx playwright test` — e2e
+- `npm run dev` — dev server; keeps running
+
+api (from /api):
+- `npx prisma migrate dev` — apply migrations; only needed after schema changes
+- `npm test` — Vitest + Supertest, single run
+- `npm run dev` — API on port 3001; keeps running
+
+Tests: web uses Vitest (`src/**/*.test.tsx`) and Playwright (`e2e/`); api uses Vitest + Supertest (`src/**/*.test.ts`). In dev, `web` proxies `/api` to the api on port 3001.
+
 # Rules
 TypeScript strict; no any.
 Every new feature ships with tests; run them before saying you're done.
 Versions are immutable snapshots; never update a RecipeVersion row.
 Ask before adding a new dependency.
-## Commands
-
-Run these from within a frontend directory (`recipe-lab/web` or `my-app`). Run `npm install` first: `recipe-lab/web` has no `node_modules` yet.
-
-
-Tests: web uses Vitest (`src/**/*.test.tsx`) and Playwright (`e2e/`); api uses Vitest + Supertest (`src/**/*.test.ts`). The api runs on port 3001 and `web` proxies `/api` to it in dev.
+Always run tests with npm test (single run); never start watch mode or the dev servers.
 
 ## TypeScript / lint notes
 
