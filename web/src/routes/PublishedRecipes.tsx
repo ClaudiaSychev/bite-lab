@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { useAuth } from '../auth/auth-context.ts'
 import {
   listPublishedRecipes,
+  profilePath,
   publicRecipePath,
   unpublishRecipe,
   type PublishedRecipeSummary,
@@ -9,6 +11,7 @@ import {
 import { formatLastEdited, formatVersionName } from '../recipes/format.ts'
 
 function PublishedRecipes() {
+  const { user } = useAuth()
   const [recipes, setRecipes] = useState<PublishedRecipeSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -47,7 +50,19 @@ function PublishedRecipes() {
         ← My recipes
       </Link>
       <h1 className="mt-4 text-3xl font-bold">My published recipes</h1>
-      <p className="mt-2 text-gray-600">Anyone with the link can view these, no account needed.</p>
+      <p className="mt-2 text-gray-600">
+        Anyone with the link can view these, no account needed.
+        {user && (
+          <>
+            {' '}
+            They're listed on{' '}
+            <Link to={profilePath(user.username)} className="underline">
+              your public profile
+            </Link>
+            .
+          </>
+        )}
+      </p>
 
       {error && (
         <p role="alert" className="mt-4 text-sm text-red-600">
@@ -71,15 +86,26 @@ function PublishedRecipes() {
               >
                 <div className="min-w-0">
                   <h2 className="font-semibold">
-                    <Link to={publicRecipePath(recipe.slug)} className="underline-offset-2 hover:underline">
-                      {recipe.title}
-                    </Link>
+                    {user ? (
+                      <Link
+                        to={publicRecipePath(user.username, recipe.slug)}
+                        className="underline-offset-2 hover:underline"
+                      >
+                        {recipe.title}
+                      </Link>
+                    ) : (
+                      recipe.title
+                    )}
                   </h2>
                   <p className="mt-1 text-sm text-gray-600">
                     {formatVersionName(recipe.version)} · Published{' '}
                     <time dateTime={recipe.publishedAt}>{formatLastEdited(recipe.publishedAt)}</time>
                   </p>
-                  <p className="mt-1 truncate font-mono text-xs text-gray-500">{publicRecipePath(recipe.slug)}</p>
+                  {user && (
+                    <p className="mt-1 truncate font-mono text-xs text-gray-500">
+                      {publicRecipePath(user.username, recipe.slug)}
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-center gap-3">
                   <Link to={`/recipes/${recipe.id}`} aria-label={`Edit ${recipe.title}`} className="text-sm underline">

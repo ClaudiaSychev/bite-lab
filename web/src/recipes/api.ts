@@ -121,18 +121,28 @@ export interface PublishedRecipeSummary {
   version: { id: string; version: number; label: string | null }
 }
 
+export interface PublicUser {
+  username: string
+  displayName: string | null
+}
+
+// Display name when set, otherwise @username.
+export function displayNameOf(user: PublicUser): string {
+  return user.displayName?.trim() || `@${user.username}`
+}
+
+// Public payload: the published snapshot without any internal ids, plus author and date.
 export interface PublicRecipe {
-  slug: string
   title: string
-  author: string
+  author: PublicUser
   publishedAt: string
-  ingredients: Ingredient[]
-  instructions: Instruction[]
+  ingredients: Omit<Ingredient, 'id'>[]
+  instructions: Omit<Instruction, 'id'>[]
   notes: string
 }
 
-export function publicRecipePath(slug: string): string {
-  return `/r/${encodeURIComponent(slug)}`
+export function publicRecipePath(username: string, slug: string): string {
+  return `/u/${encodeURIComponent(username)}/${encodeURIComponent(slug)}`
 }
 
 export async function publishVersion(recipeId: string, versionId: string): Promise<Publication> {
@@ -156,7 +166,48 @@ export async function listPublishedRecipes(): Promise<PublishedRecipeSummary[]> 
   return recipes
 }
 
-export async function getPublicRecipe(slug: string): Promise<PublicRecipe> {
-  const { recipe } = await request<{ recipe: PublicRecipe }>(`/api/public/recipes/${encodeURIComponent(slug)}`)
+// The current user's recipe behind a public slug, or null if it isn't theirs.
+export async function findOwnRecipeBySlug(slug: string): Promise<{ id: string } | null> {
+  const res = await fetch(`/api/recipes/by-slug/${encodeURIComponent(slug)}`)
+  if (res.status === 404 || res.status === 401) return null
+  if (!res.ok) throw new Error('Something went wrong')
+  const { recipe } = (await res.json()) as { recipe: { id: string } }
   return recipe
+}
+
+export async function getPublicRecipe(username: string, slug: string): Promise<PublicRecipe> {
+  const { recipe } = await request<{ recipe: PublicRecipe }>(
+    `/api/public/users/${encodeURIComponent(username)}/recipes/${encodeURIComponent(slug)}`,
+  )
+  return recipe
+}
+
+export interface PublicProfile {
+  user: PublicUser & { bio: string | null; avatarUrl: string | null }
+  // Published recipes only, newest first.
+  recipes: Array<{ title: string; slug: string; publishedAt: string }>
+}
+
+export function profilePath(username: string): string {
+  return `/u/${encodeURIComponent(username)}`
+}
+
+// Resolves null when there's no such user.
+export async function getPublicProfile(username: string): Promise<PublicProfile | null> {
+  const res = await fetch(`/api/public/users/${encodeURIComponent(username)}/recipes`)
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error('Could not load this profile')
+  return (await res.json()) as PublicProfile
+}
+
+export function searchPath(q: string): string {
+  return `/search?${new URLSearchParams({ q }).toString()}`
+}
+
+// Cooks with at least one published recipe whose username or display name starts with q.
+export async function searchUsers(q: string): Promise<PublicUser[]> {
+  const { users } = await request<{ users: PublicUser[] }>(
+    `/api/public/users?${new URLSearchParams({ q }).toString()}`,
+  )
+  return users
 }

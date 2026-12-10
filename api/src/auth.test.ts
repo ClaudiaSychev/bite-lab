@@ -27,7 +27,9 @@ describe('POST /api/auth/signup', () => {
     const res = await agent.post('/api/auth/signup').send(credentials)
 
     expect(res.status).toBe(201)
-    expect(res.body).toEqual({ user: { id: expect.any(String), username: 'chef' } })
+    expect(res.body).toEqual({
+      user: { id: expect.any(String), username: 'chef', displayName: null, bio: null, avatarUrl: null },
+    })
     const cookie = sessionCookie(res)
     expect(cookie).toMatch(/HttpOnly/i)
     expect(cookie).toMatch(/SameSite=Lax/i)

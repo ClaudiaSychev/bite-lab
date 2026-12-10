@@ -1,15 +1,15 @@
 import { Router } from 'express'
-import { currentUser } from './auth.ts'
 import { prisma } from './db.ts'
 import { parseLabel } from './draft.ts'
 import { Prisma } from './generated/prisma/client.ts'
+import { ownedRecipe } from './ownership.ts'
 
-// Mounted under /api/recipes/:id/versions, behind requireAuth.
+// Mounted under /api/recipes/:id/versions, behind requireOwner: every handler here
+// acts on ownedRecipe(res), which is guaranteed to belong to the current user.
 // Versions are immutable snapshots: there is deliberately no route that updates or deletes one.
 export const versionsRouter = Router({ mergeParams: true })
 
-type RecipeParams = { id: string }
-type VersionParams = RecipeParams & { versionId: string }
+type VersionParams = { versionId: string }
 
 const SUMMARY = { id: true, version: true, label: true, createdAt: true } as const
 const SNAPSHOT = { ...SUMMARY, title: true, ingredients: true, instructions: true, notes: true } as const
@@ -21,11 +21,12 @@ function isUniqueViolation(err: unknown): boolean {
 
 // Copies the saved draft into the next version number. Two saves racing for the same
 // number hit the (recipeId, version) unique index; the loser retries with a fresh number.
-async function snapshotDraft(recipeId: string, userId: string, label: string | null) {
+async function snapshotDraft(recipeId: string, label: string | null) {
   for (let attempt = 1; ; attempt++) {
     try {
       return await prisma.$transaction(async (tx) => {
-        const recipe = await tx.recipe.findFirst({ where: { id: recipeId, userId } })
+        // Re-read inside the transaction: the snapshot must match the draft at this instant.
+        const recipe = await tx.recipe.findUnique({ where: { id: recipeId } })
         if (!recipe) return null
         const latest = await tx.recipeVersion.aggregate({
           where: { recipeId },
@@ -51,17 +52,9 @@ async function snapshotDraft(recipeId: string, userId: string, label: string | n
   }
 }
 
-async function ownsRecipe(recipeId: string, userId: string): Promise<boolean> {
-  return (await prisma.recipe.count({ where: { id: recipeId, userId } })) > 0
-}
-
-versionsRouter.get<RecipeParams>('/', async (req, res) => {
-  if (!(await ownsRecipe(req.params.id, currentUser(res).id))) {
-    res.status(404).json({ error: 'Recipe not found' })
-    return
-  }
+versionsRouter.get('/', async (_req, res) => {
   const versions = await prisma.recipeVersion.findMany({
-    where: { recipeId: req.params.id },
+    where: { recipeId: ownedRecipe(res).id },
     orderBy: { version: 'desc' },
     select: SUMMARY,
   })
@@ -69,14 +62,14 @@ versionsRouter.get<RecipeParams>('/', async (req, res) => {
 })
 
 // Snapshots the draft as last saved, so the client should flush pending autosaves first.
-versionsRouter.post<RecipeParams>('/', async (req, res) => {
+versionsRouter.post('/', async (req, res) => {
   const body: unknown = req.body
   const label = parseLabel(typeof body === 'object' && body !== null && 'label' in body ? body.label : undefined)
   if (!label.ok) {
     res.status(400).json({ error: label.error })
     return
   }
-  const version = await snapshotDraft(req.params.id, currentUser(res).id, label.value)
+  const version = await snapshotDraft(ownedRecipe(res).id, label.value)
   if (!version) {
     res.status(404).json({ error: 'Recipe not found' })
     return
@@ -84,15 +77,13 @@ versionsRouter.post<RecipeParams>('/', async (req, res) => {
   res.status(201).json({ version })
 })
 
-function findOwnedVersion(params: VersionParams, userId: string) {
-  return prisma.recipeVersion.findFirst({
-    where: { id: params.versionId, recipeId: params.id, recipe: { userId } },
-    select: SNAPSHOT,
-  })
+// Only versions of the owned recipe: another recipe's version id is a 404 here.
+function findVersion(recipeId: string, versionId: string) {
+  return prisma.recipeVersion.findFirst({ where: { id: versionId, recipeId }, select: SNAPSHOT })
 }
 
 versionsRouter.get<VersionParams>('/:versionId', async (req, res) => {
-  const version = await findOwnedVersion(req.params, currentUser(res).id)
+  const version = await findVersion(ownedRecipe(res).id, req.params.versionId)
   if (!version) {
     res.status(404).json({ error: 'Version not found' })
     return
@@ -102,13 +93,14 @@ versionsRouter.get<VersionParams>('/:versionId', async (req, res) => {
 
 // Copies a version back into the draft. Only the Recipe row changes; the version is read, never written.
 versionsRouter.post<VersionParams>('/:versionId/restore', async (req, res) => {
-  const version = await findOwnedVersion(req.params, currentUser(res).id)
+  const { id: recipeId } = ownedRecipe(res)
+  const version = await findVersion(recipeId, req.params.versionId)
   if (!version) {
     res.status(404).json({ error: 'Version not found' })
     return
   }
   const { _count, ...recipe } = await prisma.recipe.update({
-    where: { id: req.params.id },
+    where: { id: recipeId },
     data: {
       title: version.title,
       ingredients: version.ingredients ?? [],

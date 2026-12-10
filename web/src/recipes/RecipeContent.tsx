@@ -1,9 +1,15 @@
 import type { ReactNode } from 'react'
-import type { RecipeVersion } from './api.ts'
+import type { Ingredient, Instruction } from './draft.ts'
 import { formatIngredient } from './format.ts'
 
 interface RecipeContentProps {
-  recipe: Pick<RecipeVersion, 'title' | 'ingredients' | 'instructions' | 'notes'>
+  // Item ids are optional: the public payload doesn't include them.
+  recipe: {
+    title: string
+    ingredients: Array<Omit<Ingredient, 'id'> & { id?: string }>
+    instructions: Array<Omit<Instruction, 'id'> & { id?: string }>
+    notes: string
+  }
   // Accessible name for the article, e.g. "v2 (read-only)".
   label: string
   // The public page uses the title as its h1; inside the editor it sits under the page heading.
@@ -28,8 +34,8 @@ function RecipeContent({ recipe, label, titleLevel = 2, byline }: RecipeContentP
           <p className="mt-2 text-sm text-gray-500">No ingredients.</p>
         ) : (
           <ul className="mt-2 list-disc pl-6 text-sm">
-            {recipe.ingredients.map((ingredient) => (
-              <li key={ingredient.id}>{formatIngredient(ingredient)}</li>
+            {recipe.ingredients.map((ingredient, index) => (
+              <li key={ingredient.id ?? index}>{formatIngredient(ingredient)}</li>
             ))}
           </ul>
         )}
@@ -40,8 +46,8 @@ function RecipeContent({ recipe, label, titleLevel = 2, byline }: RecipeContentP
           <p className="mt-2 text-sm text-gray-500">No steps.</p>
         ) : (
           <ol className="mt-2 list-decimal pl-6 text-sm">
-            {recipe.instructions.map((step) => (
-              <li key={step.id} className="whitespace-pre-wrap">
+            {recipe.instructions.map((step, index) => (
+              <li key={step.id ?? index} className="whitespace-pre-wrap">
                 {step.text}
               </li>
             ))}

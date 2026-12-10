@@ -1,6 +1,7 @@
 import express from 'express'
 import { authRouter, loadUser } from './auth.ts'
-import { publicRouter } from './publishing.ts'
+import { profileRouter } from './profile.ts'
+import { legacyRecipeRouter, publicRouter } from './public.ts'
 import { recipesRouter } from './recipes.ts'
 
 export function createApp() {
@@ -13,8 +14,10 @@ export function createApp() {
   })
 
   app.use('/api/auth', authRouter)
+  app.use('/api/auth/me', profileRouter)
   app.use('/api/recipes', recipesRouter)
   app.use('/api/public', publicRouter)
+  app.use(legacyRecipeRouter)
 
   return app
 }

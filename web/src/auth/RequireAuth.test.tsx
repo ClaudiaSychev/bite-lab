@@ -6,11 +6,15 @@ import RequireAuth from './RequireAuth.tsx'
 
 function renderAt(status: AuthStatus): string {
   const value: AuthContextValue = {
-    user: status === 'authenticated' ? { id: '1', username: 'chef' } : null,
+    user:
+      status === 'authenticated'
+        ? { id: '1', username: 'chef', displayName: null, bio: null, avatarUrl: null }
+        : null,
     status,
     login: async () => {},
     signup: async () => {},
     logout: async () => {},
+    updateUser: () => {},
   }
   return renderToString(
     <AuthContext.Provider value={value}>

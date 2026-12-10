@@ -31,7 +31,7 @@ test('publish a chosen version, view it logged out, switch versions, and unpubli
   await page.getByRole('button', { name: 'Publish this version' }).click()
   await expect(page.getByRole('button', { name: 'Publish this version' })).toHaveCount(0)
   await expect(history.getByRole('button', { name: 'View v1 (published)' })).toBeVisible()
-  const publicLink = page.getByRole('link', { name: /^\/r\/creme-brulee-[a-z0-9]{6}$/ })
+  const publicLink = page.getByRole('link', { name: /^\/u\/e2e_[a-z0-9_]+\/creme-brulee-[a-z0-9]{6}$/ })
   await expect(publicLink).toBeVisible()
   const publicPath = (await publicLink.textContent()) ?? ''
   await expect(page.getByText(`Published v1 at ${publicPath}`)).toBeVisible()
@@ -51,7 +51,7 @@ test('publish a chosen version, view it logged out, switch versions, and unpubli
   await visitor.goto(publicPath)
   await expect(visitor.getByRole('heading', { level: 1, name: 'Crème Brûlée' })).toBeVisible()
   await expect(visitor.getByText('Bake in a water bath.')).toBeVisible()
-  await expect(visitor.getByText(/^By e2e_/)).toBeVisible()
+  await expect(visitor.getByText(/^By @e2e_/)).toBeVisible()
   await expect(visitor.getByRole('textbox')).toHaveCount(0)
   await expect(visitor).toHaveURL(publicPath)
 

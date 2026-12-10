@@ -58,9 +58,11 @@ function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('anonymous')
   }, [])
 
+  const updateUser = useCallback((next: User) => setUser(next), [])
+
   const value = useMemo<AuthContextValue>(
-    () => ({ user, status, login, signup, logout }),
-    [user, status, login, signup, logout],
+    () => ({ user, status, login, signup, logout, updateUser }),
+    [user, status, login, signup, logout, updateUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

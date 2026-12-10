@@ -8,6 +8,8 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': 'http://localhost:3001',
+      // Old /r/:slug links: the api answers with a redirect to /u/:username/:slug.
+      '^/r/': 'http://localhost:3001',
     },
   },
   test: {

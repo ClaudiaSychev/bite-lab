@@ -24,11 +24,13 @@ model Recipe {
   versions           RecipeVersion[] @relation("RecipeVersions")
   publishedVersionId String?         @unique
   publishedVersion   RecipeVersion?  @relation("PublishedVersion", fields: [publishedVersionId], references: [id])
-  // Public URL /r/:slug. Assigned on first publish and kept, so republishing reuses the same link.
-  slug               String?         @unique
+  // Public URL /u/:username/:slug, unique per user. Assigned on first publish and kept,
+  // so republishing reuses the same link.
+  slug               String?
   // When the current version was published; null while unpublished.
   publishedAt        DateTime?
 
+  @@unique([userId, slug])
   @@index([userId])
 }
 
@@ -54,10 +56,25 @@ model User {
   id           String    @id @default(cuid())
   // Stored lowercased so uniqueness is case-insensitive.
   username     String    @unique
+  // Optional name shown on the public profile; falls back to @username when unset.
+  displayName  String?
+  // Optional plain-text bio shown on the public profile.
+  bio          String?
   passwordHash String
   createdAt    DateTime  @default(now())
   sessions     Session[]
   recipes      Recipe[]
+  avatar       Avatar?
+}
+
+// A user's profile picture. Kept out of User so ordinary user queries never load the image bytes.
+model Avatar {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Always image/webp: uploads are re-encoded by processAvatar in src/profile.ts.
+  mimeType  String
+  data      Bytes
+  updatedAt DateTime @updatedAt
 }
 
 // The cookie holds a random token; only its SHA-256 hash is stored.

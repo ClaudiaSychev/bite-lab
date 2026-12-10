@@ -110,7 +110,7 @@ describe('DELETE /api/recipes/:id/publish', () => {
     expect((await agent.get('/api/recipes')).body.recipes).toHaveLength(0)
 
     await agent.delete(`/api/recipes/${recipe.id}/publish`).expect(204)
-    await request(app).get(`/api/public/recipes/${slug}`).expect(404)
+    await request(app).get(`/api/public/users/chef/recipes/${slug}`).expect(404)
     expect((await agent.get('/api/recipes/published')).body.recipes).toEqual([])
     expect((await agent.get('/api/recipes')).body.recipes).toHaveLength(1)
     const stored = await prisma.recipe.findUniqueOrThrow({ where: { id: recipe.id } })
@@ -157,21 +157,28 @@ describe('GET /api/recipes/published', () => {
   })
 })
 
-describe('GET /api/public/recipes/:slug', () => {
+describe('GET /api/public/users/:username/recipes/:slug', () => {
   it('serves the published version to anyone, logged out, ignoring later draft edits', async () => {
     const { agent, userId } = await signedInAgent('chef')
     const { recipe, v1 } = await recipeWithVersions(agent, userId)
     const { slug } = (await agent.post(`/api/recipes/${recipe.id}/publish`).send({ versionId: v1.id })).body
       .publication
 
-    const res = await request(app).get(`/api/public/recipes/${slug}`)
+    const res = await request(app).get(`/api/public/users/chef/recipes/${slug}`)
     expect(res.status).toBe(200)
-    expect(res.body.recipe).toEqual({ ...draft, slug, author: 'chef', publishedAt: expect.any(String) })
+    expect(res.body.recipe).toEqual({
+      title: draft.title,
+      ingredients: draft.ingredients.map(({ id: _id, ...rest }) => rest),
+      instructions: draft.instructions.map(({ text }) => ({ text })),
+      notes: draft.notes,
+      author: { username: 'chef', displayName: null },
+      publishedAt: expect.any(String),
+    })
   })
 
   it('404s for unknown slugs and never-published recipes', async () => {
     const { agent, userId } = await signedInAgent('chef')
     await recipeWithVersions(agent, userId)
-    await request(app).get('/api/public/recipes/nope').expect(404)
+    await request(app).get('/api/public/users/chef/recipes/nope').expect(404)
   })
 })

@@ -24,7 +24,7 @@ export function formatVersionCount(count: number): string {
 }
 
 // One readable line, e.g. "1 1/2 cup flour, sifted".
-export function formatIngredient({ quantity, unit, name, note }: Ingredient): string {
+export function formatIngredient({ quantity, unit, name, note }: Omit<Ingredient, 'id'>): string {
   const main = [formatQuantity(quantity), unit.trim(), name.trim()].filter(Boolean).join(' ')
   const extra = note.trim()
   if (!main) return extra

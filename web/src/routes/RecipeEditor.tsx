@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
+import { useAuth } from '../auth/auth-context.ts'
 import {
   createVersion,
   getRecipe,
@@ -30,6 +31,7 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
 }
 
 function RecipeEditor({ id }: { id: string }) {
+  const { user } = useAuth()
   const [draft, setDraft] = useState<DraftState | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
@@ -197,10 +199,16 @@ function RecipeEditor({ id }: { id: string }) {
       {publication && (
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-green-300 bg-green-50 px-4 py-2 text-sm text-green-900">
           <span>
-            Published{publishedVersion ? ` ${formatVersionName(publishedVersion)}` : ''} at{' '}
-            <Link to={publicRecipePath(publication.slug)} className="font-mono underline">
-              {publicRecipePath(publication.slug)}
-            </Link>
+            Published{publishedVersion ? ` ${formatVersionName(publishedVersion)}` : ''}
+            {user && (
+              <>
+                {' '}
+                at{' '}
+                <Link to={publicRecipePath(user.username, publication.slug)} className="font-mono underline">
+                  {publicRecipePath(user.username, publication.slug)}
+                </Link>
+              </>
+            )}
           </span>
           <button
             type="button"

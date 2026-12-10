@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt'
 import { createHash, randomBytes } from 'node:crypto'
 import { Router, type CookieOptions, type NextFunction, type Request, type Response } from 'express'
+import { accountUser } from './account.ts'
 import { prisma } from './db.ts'
 import { Prisma } from './generated/prisma/client.ts'
 
@@ -132,10 +133,10 @@ authRouter.post('/signup', async (req, res) => {
   try {
     const user = await prisma.user.create({
       data: { username, passwordHash },
-      select: { id: true, username: true },
+      select: { id: true },
     })
     await startSession(res, user.id)
-    res.status(201).json({ user })
+    res.status(201).json({ user: await accountUser(user.id) })
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
       res.status(409).json({ error: 'Username is already taken' })
@@ -159,7 +160,7 @@ authRouter.post('/login', async (req, res) => {
     return
   }
   await startSession(res, user.id)
-  res.json({ user: { id: user.id, username: user.username } })
+  res.json({ user: await accountUser(user.id) })
 })
 
 authRouter.post('/logout', async (req, res) => {
@@ -171,6 +172,6 @@ authRouter.post('/logout', async (req, res) => {
   res.status(204).end()
 })
 
-authRouter.get('/me', requireAuth, (_req, res) => {
-  res.json({ user: res.locals.user })
+authRouter.get('/me', requireAuth, async (_req, res) => {
+  res.json({ user: await accountUser(currentUser(res).id) })
 })
